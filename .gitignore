@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/cmake-build-*/
+/.cache/
+/CMakeUserPresets.json
+/compile_commands.json
+__pycache__/
+*.py[cod]
+*.log

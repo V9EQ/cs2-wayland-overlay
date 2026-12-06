@@ -1,0 +1,13 @@
+{
+    "file_format_version": "1.0.0",
+    "layer": {
+        "name": "VK_LAYER_WAYGATE_early_wsi",
+        "type": "GLOBAL",
+        "library_path": "../@CMAKE_SHARED_LIBRARY_PREFIX@cs2_wayland_overlay@CMAKE_SHARED_LIBRARY_SUFFIX@",
+        "api_version": "1.4.0",
+        "implementation_version": "1",
+        "description": "Waygate: early overlay input-window registration",
+        "enable_environment": { "WAYGATE_ENABLE": "1" },
+        "disable_environment": { "WAYGATE_NO_EARLY_WSI": "1" }
+    }
+}
