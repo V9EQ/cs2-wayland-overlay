@@ -18,7 +18,7 @@
 namespace {
 using namespace waygate;
 
-const char* basename(const char* path) {
+const char* file_name(const char* path) {
     const char* slash = std::strrchr(path, '/');
     return slash ? slash + 1 : path;
 }
@@ -31,12 +31,14 @@ bool enabled(const char* name) {
 bool has_offline_flag() {
     FILE* file = std::fopen("/proc/self/cmdline", "r");
     if (!file) return false;
-    char token[10];
+    constexpr char flag[] = "-insecure";
+    constexpr std::size_t length = sizeof(flag) - 1;
+    char token[sizeof(flag)];
     std::size_t count = 0;
     bool matched = false;
     for (int ch; (ch = std::fgetc(file)) != EOF;) {
         if (ch == '\0') {
-            if (count == 9 && !std::memcmp(token, "-insecure", 9)) { matched = true; break; }
+            if (count == length && !std::memcmp(token, flag, length)) { matched = true; break; }
             count = 0;
         } else if (count < sizeof(token)) {
             token[count++] = static_cast<char>(ch);
@@ -51,10 +53,13 @@ bool check_process() {
     const auto length = readlink("/proc/self/exe", path, sizeof(path) - 1);
     if (length <= 0 || length >= static_cast<ssize_t>(sizeof(path) - 1)) return false;
     path[length] = '\0';
-    if (std::strcmp(basename(path), "cs2") || !enabled("WAYGATE_ENABLE")) return false;
+    if (std::strcmp(file_name(path), "cs2") || !enabled("WAYGATE_ENABLE")) return false;
     if (!has_offline_flag()) {
-        std::fputs("[waygate] offline prototype: -insecure is required\n", stderr);
-        return false;
+        if (!enabled("WAYGATE_ALLOW_UNRESTRICTED")) {
+            std::fputs("[waygate] disabled: CS2 has no -insecure argument and unrestricted mode was not requested\n", stderr);
+            return false;
+        }
+        std::fputs("[waygate] loaded without -insecure; no VAC compatibility or approval is implied\n", stderr);
     }
     std::fputs("[waygate] loaded in native CS2; waiting for Steam callbacks and SDL Wayland\n", stderr);
     return true;
@@ -79,7 +84,7 @@ void* loaded(const char* name) {
     dl_iterate_phdr([](dl_phdr_info* info, size_t, void* arg) {
         auto& s = *static_cast<Search*>(arg);
         const char* path = info->dlpi_name;
-        if (!path || !*path || std::strcmp(basename(path), s.name)) return 0;
+        if (!path || !*path || std::strcmp(file_name(path), s.name)) return 0;
         if (std::strlen(path) >= sizeof(s.path)) return 0;
         std::strcpy(s.path, path);
         return 1;

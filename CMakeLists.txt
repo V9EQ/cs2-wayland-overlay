@@ -69,16 +69,34 @@ if(BUILD_TESTING)
     set_target_properties(waygate_fake_game PROPERTIES OUTPUT_NAME cs2
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/fixture")
     target_link_libraries(waygate_fake_game PRIVATE waygate_fake_steam)
-    add_test(NAME steam-callback-forwarding COMMAND ${CMAKE_COMMAND} -E env
-        "WAYGATE_ENABLE=1" "LD_PRELOAD=$<TARGET_FILE:cs2_wayland_overlay>"
-        $<TARGET_FILE:waygate_fake_game> -insecure)
-    set_tests_properties(steam-callback-forwarding PROPERTIES
-        PASS_REGULAR_EXPRESSION "fixture: callback delivered")
-    add_test(NAME offline-gate COMMAND ${CMAKE_COMMAND} -E env
-        "WAYGATE_ENABLE=1" "LD_PRELOAD=$<TARGET_FILE:cs2_wayland_overlay>"
-        $<TARGET_FILE:waygate_fake_game>)
-    set_tests_properties(offline-gate PROPERTIES
-        PASS_REGULAR_EXPRESSION "fixture: original pump without registration")
+    set(preload_test ${CMAKE_COMMAND} -E env
+        "WAYGATE_ENABLE=1" "LD_PRELOAD=$<TARGET_FILE:cs2_wayland_overlay>")
+    add_test(NAME steam-callback-forwarding COMMAND ${preload_test} WAYGATE_ALLOW_UNRESTRICTED=0
+        $<TARGET_FILE:waygate_fake_game> --expect-callback -insecure)
+    add_test(NAME offline-gate COMMAND ${preload_test} WAYGATE_ALLOW_UNRESTRICTED=0
+        $<TARGET_FILE:waygate_fake_game> --expect-pass-through -insecure-extra)
+    add_test(NAME unrestricted-opt-in COMMAND ${preload_test} WAYGATE_ALLOW_UNRESTRICTED=1
+        $<TARGET_FILE:waygate_fake_game> --expect-callback --expect-no-insecure)
+
+    function(add_waygate_launcher_test name mode)
+        set(mode_flag)
+        if(NOT mode STREQUAL "default")
+            set(mode_flag "--${mode}")
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND} -E env
+            "WAYGATE_BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+            "WAYGATE_LOG=${CMAKE_CURRENT_BINARY_DIR}/${name}.log" WAYGATE_ALLOW_UNRESTRICTED=1
+            bash "${CMAKE_CURRENT_SOURCE_DIR}/launch.sh" ${mode_flag} --
+            $<TARGET_FILE:waygate_fake_game> --expect-callback ${ARGN})
+    endfunction()
+    add_waygate_launcher_test(launcher-default default
+        --expect-offline-mode --expect-insecure +exec autoexec.cfg)
+    add_waygate_launcher_test(launcher-insecure-with-flag insecure
+        --expect-offline-mode --expect-insecure -insecure +exec autoexec.cfg)
+    add_waygate_launcher_test(launcher-unrestricted unrestricted
+        --expect-unrestricted-mode --expect-no-insecure +exec autoexec.cfg)
+    add_waygate_launcher_test(launcher-unrestricted-keeps-flag unrestricted
+        --expect-unrestricted-mode --expect-insecure -insecure +exec autoexec.cfg)
 
     if(WAYGATE_EARLY_VULKAN)
         add_executable(waygate_vulkan_test tests/vulkan_layer.cpp)

@@ -9,6 +9,11 @@ struct Callback {
     int id;
 };
 static Callback* subscriber = nullptr;
+static int pump_count = 0;
+static int delivery_count = 0;
+
+extern "C" int fixture_pump_count() { return pump_count; }
+extern "C" int fixture_delivery_count() { return delivery_count; }
 
 extern "C" void SteamAPI_RegisterCallback(Callback* callback, int id) {
     if (id != 331 || callback->size() != 12) return;
@@ -18,11 +23,13 @@ extern "C" void SteamAPI_RegisterCallback(Callback* callback, int id) {
 }
 
 extern "C" void SteamAPI_RunCallbacks() {
+    ++pump_count;
     if (!subscriber) {
         std::puts("fixture: original pump without registration");
         return;
     }
     uint8_t message[12]{1};
     subscriber->run(message);
+    ++delivery_count;
     std::puts("fixture: callback delivered");
 }
