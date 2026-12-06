@@ -2,8 +2,7 @@
 /build-*/
 /cmake-build-*/
 /.cache/
+/.openidea/
 /CMakeUserPresets.json
 /compile_commands.json
-__pycache__/
-*.py[cod]
 *.log
